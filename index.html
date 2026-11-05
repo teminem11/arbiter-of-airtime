@@ -1,0 +1,295 @@
+<meta charset="utf-8" />
+<meta
+  name="viewport"
+  content="width=device-width,initial-scale=1,viewport-fit=cover"
+/>
+<title>Арбитр эфира онлайн</title>
+<!--
+  Арбитр эфира (Arbiter of Airtime)
+  Copyright (C) 2026 Leonid V. Postnov
+  Author of the idea and of the fair discussion protocol: Leonid V. Postnov.
+
+  This program is free software: you can redistribute it and/or modify it under the terms
+  of the GNU General Public License version 3 as published by the Free Software Foundation.
+  Additional term under GPL-3.0 section 7(b): all copies and modified versions must preserve
+  the author attribution "Leonid V. Postnov" in the source and in the app's visible
+  "About" notice.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Unbounded:wght@500;700&display=swap"
+/>
+<link rel="stylesheet" href="./css/style.css" />
+<div class="wrap">
+  <header>
+    <h1>
+      Арбитр эфира
+      <span class="hint num" style="font-family: var(--mono); font-weight: 500"
+        >онлайн v10</span
+      >
+    </h1>
+    <nav role="tablist" id="nav" hidden>
+      <button role="tab" data-tab="run" aria-selected="true">Дебаты</button>
+      <button role="tab" data-tab="cfg" aria-selected="false" id="tabCfgBtn">
+        Регламент
+      </button>
+      <button role="tab" data-tab="log" aria-selected="false">Журнал</button>
+    </nav>
+  </header>
+
+  <!-- LOBBY: host -->
+  <section id="lobbyHost" class="panel stack" hidden>
+    <div class="phase-title">Новые дебаты</div>
+    <fieldset class="roles">
+      <legend class="hint">Ваша роль</legend>
+      <label for="roleCombo"
+        ><input type="radio" name="role" id="roleCombo" value="combo" checked />
+        <span
+          ><b>Модератор и Спикер 1</b><br /><span class="hint"
+            >вы спорите сами и ведёте дебаты; одна ссылка для собеседника</span
+          ></span
+        ></label
+      >
+      <label for="roleMod"
+        ><input type="radio" name="role" id="roleMod" value="mod" />
+        <span
+          ><b>Только модератор</b><br /><span class="hint"
+            >спорят двое других; вас слышно всегда, ваша речь не учитывается;
+            две ссылки</span
+          ></span
+        ></label
+      >
+    </fieldset>
+    <div class="field">
+      <label class="hint" for="myNameH">Ваше имя</label
+      ><input type="text" id="myNameH" placeholder="Анна" />
+    </div>
+    <label class="row hint" for="camH" style="gap: 8px"
+      ><input type="checkbox" id="camH" checked /> С видео</label
+    >
+    <button class="btn primary" id="bCreate">Создать комнату</button>
+    <div class="hint">
+      Регламент можно задать заранее на вкладке «Регламент» вверху.
+    </div>
+    <div class="hint" id="hostErr"></div>
+  </section>
+
+  <!-- LOBBY: guest -->
+  <section id="lobbyGuest" class="panel stack" hidden>
+    <div class="phase-title" id="guestTitle">Вас пригласили на дебаты</div>
+    <p class="hint" style="margin: 0">
+      Браузер попросит доступ к микрофону и камере. Лучше говорить в наушниках.
+    </p>
+    <div class="field">
+      <label class="hint" for="myNameG">Ваше имя</label
+      ><input type="text" id="myNameG" placeholder="Борис" />
+    </div>
+    <label class="row hint" for="camG" style="gap: 8px"
+      ><input type="checkbox" id="camG" checked /> С видео</label
+    >
+    <button class="btn primary" id="bJoin">Войти</button>
+    <div class="hint" id="guestErr"></div>
+  </section>
+
+  <!-- INVITE (host) -->
+  <section id="invite" class="panel stack" hidden>
+    <div class="row" style="justify-content: space-between">
+      <span class="label" id="inviteTitle">Ссылки</span
+      ><span class="chip" id="connChip">ждём</span>
+    </div>
+    <button class="btn" id="bNewLink" hidden>Создать новую ссылку</button>
+    <div class="stack" id="linkRow0" style="gap: 6px">
+      <span class="hint" id="linkLbl0">Ссылка для Спикера 1</span>
+      <input type="text" id="linkBox0" class="linkBox" readonly />
+      <div class="row">
+        <button class="btn" data-copy="0">Скопировать</button
+        ><button class="btn" data-share="0" hidden>Отправить…</button
+        ><span class="chip" id="slotChip0">не подключён</span>
+      </div>
+    </div>
+    <div class="stack" id="linkRow1" style="gap: 6px">
+      <span class="hint" id="linkLbl1">Ссылка для Спикера 2</span>
+      <input type="text" id="linkBox1" class="linkBox" readonly />
+      <div class="row">
+        <button class="btn" data-copy="1">Скопировать</button
+        ><button class="btn" data-share="1" hidden>Отправить…</button
+        ><span class="chip" id="slotChip1">не подключён</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- RUN -->
+  <section id="tab-run" class="stack" hidden>
+    <div class="stage" id="stage">
+      <div id="tiles" data-n="0"></div>
+      <div id="tilesEmpty">Ждём участников</div>
+      <video id="localVideo" autoplay playsinline muted></video>
+      <button class="btn camBtn" id="bCam" hidden>Выключить камеру</button>
+    </div>
+    <div class="banner" id="myBanner">—</div>
+    <button class="btn lockBtn" id="bLock" aria-pressed="false" hidden>
+      Запретить перебивать
+    </button>
+    <div class="panel phase">
+      <div class="phase-top">
+        <span class="label" id="phStep">Фаза</span
+        ><span class="label num" id="phDur"></span>
+      </div>
+      <div class="phase-title" id="phTitle">—</div>
+      <div class="clock" id="clock">0:00</div>
+      <div class="bar"><i id="bar"></i></div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="pads">
+      <div class="pad" data-s="0" id="pad0">
+        <div class="nm"><i class="dot"></i><span id="nm0">Спикер 1</span></div>
+        <div class="big" id="talk0">0:00</div>
+        <div class="sub" id="sub0"></div>
+      </div>
+      <div class="pad" data-s="1" id="pad1">
+        <div class="nm"><i class="dot"></i><span id="nm1">Спикер 2</span></div>
+        <div class="big" id="talk1">0:00</div>
+        <div class="sub" id="sub1"></div>
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn mute" id="bMute" aria-pressed="false">
+        Выключить мой микрофон
+      </button>
+      <div class="meter" style="flex: 1; min-width: 80px; height: 8px">
+        <i id="myLv"></i>
+      </div>
+      <span class="hint num" id="myMicTxt">—</span>
+    </div>
+    <div class="panel beam">
+      <div class="beam-row">
+        <span class="label">Накопленный штраф</span
+        ><span class="num" id="limTxt"></span>
+      </div>
+      <div class="track">
+        <div class="axis"></div>
+        <div class="mid"></div>
+        <div class="lim" id="limL"></div>
+        <div class="lim" id="limR"></div>
+        <div class="mark" id="mark"></div>
+      </div>
+      <div class="beam-row">
+        <span
+          ><b id="bn0">Спикер 1</b>
+          <span class="num" id="acc0">0:00</span></span
+        ><span
+          ><span class="num" id="acc1">0:00</span>
+          <b id="bn1">Спикер 2</b></span
+        >
+      </div>
+    </div>
+    <div class="ctrls" id="hostCtrls" hidden>
+      <button class="btn primary" id="bStart">Старт</button>
+      <button class="btn" id="bEnd">Завершить фазу</button>
+      <button class="btn" id="bReset">Сначала</button>
+    </div>
+    <div class="hint" id="guestHint" hidden>
+      Таймером управляет модератор. На паузе микрофоны спикеров включены.
+    </div>
+    <div class="panel">
+      <div class="label" style="margin-bottom: 6px">План</div>
+      <ol class="plan" id="plan"></ol>
+    </div>
+  </section>
+
+  <!-- CONFIG (host only) -->
+  <section id="tab-cfg" class="stack" hidden>
+    <div class="panel stack">
+      <div class="label">Участники и лимит</div>
+      <div class="row">
+        <div class="field">
+          <label class="hint" for="n0" id="n0lbl">Спикер 1 (вы)</label
+          ><input type="text" id="n0" />
+        </div>
+        <div class="field">
+          <label class="hint" for="n1">Спикер 2</label
+          ><input type="text" id="n1" />
+        </div>
+      </div>
+      <div class="row">
+        <label for="lim">Lim.fee, мин</label
+        ><input type="number" id="lim" min="0.1" step="any" />
+      </div>
+    </div>
+    <div class="panel stack">
+      <div class="label">Запрет перебивать (Z)</div>
+      <div class="row">
+        <label for="zt">Z.t, сек</label
+        ><input type="number" id="zt" min="0" step="1" /><label for="zfee"
+          >Z.fee</label
+        ><input type="number" id="zfee" min="0" step="any" />
+      </div>
+      <div class="hint">
+        Выступающий в блоке с Int = 1 может нажать «Запретить перебивать».
+        Оппонент видит обратный отсчёт Z.t секунд, затем его микрофон
+        выключается, пока выступающий не снимет запрет. Время запрета × Z.fee
+        прибавляется к штрафу выступающего и вычитается из штрафа оппонента.
+      </div>
+    </div>
+    <div class="panel stack">
+      <div class="label">Пары блоков N и периоды K</div>
+      <div class="tbl">
+        <table>
+          <thead>
+            <tr>
+              <th>N</th>
+              <th>N.t, мин</th>
+              <th>Int</th>
+              <th>fee</th>
+              <th>K</th>
+              <th>K.t, мин</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="pairs"></tbody>
+        </table>
+      </div>
+      <div class="row">
+        <button class="btn" id="bAdd">Добавить пару</button
+        ><button class="btn primary" id="bApply">
+          Применить и начать заново
+        </button>
+      </div>
+      <div class="hint">
+        Время в минутах, можно дробное: 0.25 = 15 с, 0.5 = 30 с. Int = 1: можно
+        перебивать, время перебивания умножается на fee. Int = 0: микрофон
+        соперника выключается автоматически.
+      </div>
+    </div>
+    <div class="panel stack">
+      <div class="label">Чувствительность</div>
+      <div class="row">
+        <label for="sens">Порог речи, дБ над шумом</label
+        ><input type="number" id="sens" value="10" min="3" max="40" />
+      </div>
+      <div class="hint">
+        Если речь не замечается, уменьшите порог; если срабатывает на шум,
+        увеличьте. У каждого участника порог свой.
+      </div>
+    </div>
+  </section>
+
+  <!-- LOG -->
+  <section id="tab-log" class="stack" hidden>
+    <div class="panel"><div class="log" id="log"></div></div>
+  </section>
+  <footer class="credit">
+    <div>
+      <b>Арбитр эфира</b> — автор идеи и протокола справедливой дискуссии
+      <b>Leonid V. Postnov</b>
+    </div>
+    <div>
+      © 2026 Leonid V. Postnov · свободная лицензия GNU GPL-3.0 · указание
+      автора сохраняется во всех версиях
+    </div>
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script type="module" src="./js/app.js"></script>

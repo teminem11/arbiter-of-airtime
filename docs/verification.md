@@ -1,0 +1,23 @@
+# Refactor verification
+
+Source: the newer `arbiter-online-v10.html` copy found in Telegram Downloads, selected after the user accepted either located version. An unchanged comparison fixture is included in `original/`.
+
+SHA-256: `44f11422db1d6ccd4c7c0f89977cf4b6b98b376d86868bb45addc863250194ce`.
+
+## Completed checks
+
+- **16 automated tests passed** with Node.js 22.14.0. Coverage includes verbatim engine preservation, unchanged HTML/CSS, the original calculation example, both penalty signs, Int=0/1, blocked speech, K, Lim.fee, partial compensation, final time, Z countdown/fees and phase boundaries.
+- The original example produced the identical complete queue, log and engine state, ending with A = −60 seconds after Speaker 1's final minute.
+- **100 deterministic generated scenarios** compared the refactored engine against the original engine after each tick, lock action and early finish, including queues, phase state, balances and logs.
+- **10 application modules passed** parsing, relative import existence and unresolved-reference checks.
+- The Node development HTTP server served the original fixture, new index, CSS and ES modules successfully during browser checks.
+- Headless Microsoft Edge loaded the app at **1280×900 and 390×844**. Original and refactored lobby/settings screenshots were byte-identical for each viewport. Checks exercised adding/removing pairs, applying settings and loading both guest-role invitation routes. No page JavaScript errors were reported.
+- The visible author footer, source copyright notice, original license terms, CSS and HTML content were retained. The GPL v3 text was downloaded from GNU to COPYING.
+
+## Scope and limits
+
+Browser comparisons intentionally intercept Google Fonts and the PeerJS CDN. They use fallback fonts and do not validate the availability of those services. A mobile viewport is not a physical mobile-device test. The browser check does not create/join a real room, exercise media capture, connect participants or verify reconnection.
+
+**Real WebRTC communication has not been tested.** Both moderator modes, live voice activity, automatic muting, video delivery, Z requests over transport, message synchronization, network recovery and mobile lifecycle behavior need the real-device matrix described in `known-issues.md`. Their original code paths were retained, but retained source is not evidence of successful end-to-end communication.
+
+Run `npm run check`, `npm test`, and `npm run test:browser` to reproduce the checks. Browser screenshots are written to ignored `test-results/` and can be regenerated. No GitHub repository or hosted site has been created.

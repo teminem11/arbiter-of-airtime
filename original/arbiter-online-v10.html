@@ -1,0 +1,2638 @@
+<meta charset="utf-8" />
+<meta
+  name="viewport"
+  content="width=device-width,initial-scale=1,viewport-fit=cover"
+/>
+<title>Арбитр эфира онлайн</title>
+<!--
+  Арбитр эфира (Arbiter of Airtime)
+  Copyright (C) 2026 Leonid V. Postnov
+  Author of the idea and of the fair discussion protocol: Leonid V. Postnov.
+
+  This program is free software: you can redistribute it and/or modify it under the terms
+  of the GNU General Public License version 3 as published by the Free Software Foundation.
+  Additional term under GPL-3.0 section 7(b): all copies and modified versions must preserve
+  the author attribution "Leonid V. Postnov" in the source and in the app's visible
+  "About" notice.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Unbounded:wght@500;700&display=swap"
+/>
+<style>
+  /* Layout: one-column console — phase dial on top, two speaker pads, balance beam, then plan. Chess-clock logic. */
+  :root {
+    --bg: #eceff3;
+    --surface: #ffffff;
+    --ink: #18202c;
+    --muted: #5d6676;
+    --line: #d3d8e0;
+    --s1: #c4470f;
+    --s1-soft: #fbe6da;
+    --s2: #0d7268;
+    --s2-soft: #d3eeea;
+    --lock: #6b5ca5;
+    --warn: #a1580c;
+    --display: "Unbounded", "Golos Text", system-ui, sans-serif;
+    --body: "Golos Text", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #11151c;
+      --surface: #1a2029;
+      --ink: #e5e8ee;
+      --muted: #97a0ae;
+      --line: #2b3340;
+      --s1: #f0874a;
+      --s1-soft: #3b2317;
+      --s2: #43b9ac;
+      --s2-soft: #13312d;
+      --lock: #a596e0;
+      --warn: #e3a14f;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #11151c;
+    --surface: #1a2029;
+    --ink: #e5e8ee;
+    --muted: #97a0ae;
+    --line: #2b3340;
+    --s1: #f0874a;
+    --s1-soft: #3b2317;
+    --s2: #43b9ac;
+    --s2-soft: #13312d;
+    --lock: #a596e0;
+    --warn: #e3a14f;
+    color-scheme: dark;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .wrap {
+    max-width: 720px;
+    margin: 0 auto;
+    padding-inline: 16px;
+    padding-block: 14px 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  h1 {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 20px;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+  nav {
+    display: flex;
+    gap: 4px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 3px;
+  }
+  nav button {
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: 500 14px var(--body);
+    padding: 6px 12px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  nav button[aria-selected="true"] {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  button,
+  select,
+  input {
+    font-family: var(--body);
+  }
+  :focus-visible {
+    outline: 2px solid var(--s2);
+    outline-offset: 2px;
+  }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px;
+  }
+  .label {
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .num {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
+  /* phase */
+  .phase {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .phase-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .phase-title {
+    font-family: var(--display);
+    font-weight: 500;
+    font-size: 16px;
+    text-wrap: balance;
+  }
+  .clock {
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: clamp(48px, 16vw, 80px);
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+  .bar {
+    height: 6px;
+    background: var(--line);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .bar i {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--ink);
+    transition: width 0.1s linear;
+  }
+  .chips {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .chip {
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid currentColor;
+  }
+  .chip.lock {
+    color: var(--lock);
+  }
+  .chip.fee {
+    color: var(--warn);
+  }
+  .chip.free {
+    color: var(--s2);
+  }
+  .chip.c1 {
+    color: var(--s1);
+  }
+  .chip.c2 {
+    color: var(--s2);
+  }
+  /* speakers */
+  .pads {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .pad {
+    position: relative;
+    border-radius: 14px;
+    padding: 14px;
+    border: 2px solid var(--line);
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    transition:
+      background 0.12s,
+      border-color 0.12s;
+  }
+  .pad.manual {
+    cursor: pointer;
+  }
+  .pad .nm {
+    font-weight: 600;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .pad .nm span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--line);
+    flex: none;
+  }
+  .pad[data-s="0"].on {
+    background: var(--s1-soft);
+    border-color: var(--s1);
+  }
+  .pad[data-s="0"].on .dot {
+    background: var(--s1);
+  }
+  .pad[data-s="1"].on {
+    background: var(--s2-soft);
+    border-color: var(--s2);
+  }
+  .pad[data-s="1"].on .dot {
+    background: var(--s2);
+  }
+  .pad.muted {
+    opacity: 0.55;
+  }
+  .pad .big {
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 26px;
+  }
+  .pad .sub {
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .meter {
+    height: 4px;
+    background: var(--line);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .meter i {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--muted);
+  }
+  .hint {
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  /* balance */
+  .beam {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .beam-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    gap: 8px;
+  }
+  .track {
+    position: relative;
+    height: 28px;
+  }
+  .track .axis {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 13px;
+    height: 2px;
+    background: var(--line);
+  }
+  .track .mid {
+    position: absolute;
+    left: 50%;
+    top: 5px;
+    width: 2px;
+    height: 18px;
+    background: var(--muted);
+  }
+  .track .lim {
+    position: absolute;
+    top: 3px;
+    width: 2px;
+    height: 22px;
+    background: var(--warn);
+  }
+  .track .mark {
+    position: absolute;
+    top: 6px;
+    width: 16px;
+    height: 16px;
+    margin-left: -8px;
+    border-radius: 50%;
+    background: var(--ink);
+    border: 3px solid var(--surface);
+    box-shadow: 0 0 0 1px var(--ink);
+    transition: left 0.25s;
+  }
+  /* controls */
+  .ctrls {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font: 600 14px var(--body);
+    padding: 10px 14px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .btn.primary {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+    flex: 1;
+    min-width: 120px;
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  select,
+  input[type="number"],
+  input[type="text"] {
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 7px 9px;
+    font-size: 14px;
+  }
+  input[type="number"] {
+    width: 76px;
+  }
+  input[type="text"] {
+    min-width: 0;
+    flex: 1;
+  }
+  /* plan */
+  ol.plan {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  ol.plan li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    padding: 7px 0;
+    border-top: 1px solid var(--line);
+    font-size: 13.5px;
+  }
+  ol.plan li:first-child {
+    border-top: 0;
+  }
+  ol.plan li.done {
+    color: var(--muted);
+    text-decoration: line-through;
+    text-decoration-color: var(--line);
+  }
+  ol.plan li.now {
+    font-weight: 600;
+  }
+  /* settings table */
+  .tbl {
+    overflow-x: auto;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 13.5px;
+  }
+  th {
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    font-weight: 600;
+    text-align: left;
+    padding: 6px 6px 6px 0;
+    white-space: nowrap;
+  }
+  td {
+    padding: 6px 6px 6px 0;
+    border-top: 1px solid var(--line);
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+  td input[type="number"] {
+    width: 64px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    flex: 1;
+  }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  /* log */
+  .log {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 13.5px;
+  }
+  .log div {
+    padding: 5px 0;
+    border-top: 1px solid var(--line);
+  }
+  .log div:first-child {
+    border-top: 0;
+  }
+  .log .f {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    overflow-wrap: anywhere;
+  }
+  .log .h {
+    font-weight: 600;
+    padding-top: 12px;
+  }
+  .log .g {
+    color: var(--s2);
+    font-weight: 600;
+  }
+  .log .w {
+    color: var(--warn);
+    font-weight: 600;
+  }
+  .notice {
+    font-size: 13.5px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--bg);
+    border: 1px dashed var(--line);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+    }
+  }
+  .banner {
+    font-family: var(--display);
+    font-weight: 500;
+    font-size: 17px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 2px solid var(--line);
+    background: var(--surface);
+    text-wrap: balance;
+  }
+  .banner.mine {
+    border-color: var(--s1);
+    background: var(--s1-soft);
+  }
+  .banner.free {
+    border-color: var(--s2);
+    background: var(--s2-soft);
+  }
+  .banner.lock {
+    border-color: var(--lock);
+    color: var(--lock);
+  }
+  .banner.fee {
+    border-color: var(--warn);
+    color: var(--warn);
+  }
+  .banner.idle {
+    color: var(--muted);
+  }
+  .pad.me .nm span::after {
+    content: " · вы";
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .btn.mute {
+    flex: none;
+  }
+  .btn.mute[aria-pressed="true"] {
+    background: var(--lock);
+    border-color: var(--lock);
+    color: var(--surface);
+  }
+  .stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4/3;
+    max-height: 46vh;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #0e1218;
+    border: 3px solid var(--line);
+    transition: border-color 0.12s;
+  }
+  .stage[data-s="0"].talk {
+    border-color: var(--s1);
+  }
+  .stage[data-s="1"].talk {
+    border-color: var(--s2);
+  }
+  #remoteAudio {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    background: #0e1218;
+  }
+  #localVideo {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    width: 28%;
+    max-width: 140px;
+    aspect-ratio: 3/4;
+    object-fit: cover;
+    border-radius: 10px;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    transform: scaleX(-1);
+    background: #222;
+  }
+  .nocam {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 16px;
+    color: #d5dbe4;
+    font-family: var(--display);
+    font-size: 15px;
+    background: #0e1218;
+  }
+  .camBtn {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    font-size: 12.5px;
+    padding: 6px 10px;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.3);
+  }
+  #linkBox {
+    font-family: var(--mono);
+    font-size: 13px;
+    width: 100%;
+  }
+  .stage {
+    aspect-ratio: auto;
+    max-height: none;
+    border: 0;
+    background: transparent;
+    overflow: visible;
+    position: relative;
+  }
+  #tiles {
+    display: grid;
+    gap: 6px;
+    grid-template-columns: 1fr;
+  }
+  #tiles[data-n="2"] {
+    grid-template-columns: 1fr 1fr;
+  }
+  .tile {
+    position: relative;
+    aspect-ratio: 4/3;
+    max-height: 46vh;
+    overflow: hidden;
+    background: #0e1218;
+    border: 3px solid var(--line);
+    border-radius: 14px;
+    transition: border-color 0.12s;
+  }
+  #tiles[data-n="2"] .tile {
+    aspect-ratio: 3/4;
+    max-height: 42vh;
+  }
+  .tile.talk[data-s="0"] {
+    border-color: var(--s1);
+  }
+  .tile.talk[data-s="1"] {
+    border-color: var(--s2);
+  }
+  .tile.talk[data-s="m"] {
+    border-color: var(--lock);
+  }
+  .tile video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .tlabel {
+    position: absolute;
+    left: 6px;
+    top: 6px;
+    max-width: calc(100% - 12px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+  }
+  #tilesEmpty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 4/3;
+    max-height: 40vh;
+    border-radius: 14px;
+    background: #0e1218;
+    color: #d5dbe4;
+    font-family: var(--display);
+    font-size: 15px;
+  }
+  #localVideo {
+    z-index: 2;
+  }
+  .camBtn {
+    z-index: 2;
+  }
+  .roles {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .roles legend {
+    padding: 0 4px;
+  }
+  .roles label {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    cursor: pointer;
+  }
+  .roles input {
+    margin-top: 4px;
+  }
+  .linkBox {
+    font-family: var(--mono);
+    font-size: 13px;
+    width: 100%;
+  }
+  .lockBtn {
+    width: 100%;
+    padding: 14px;
+    font-family: var(--display);
+    font-size: 15px;
+    border: 2px solid var(--lock);
+    color: var(--lock);
+  }
+  .lockBtn[aria-pressed="true"] {
+    background: var(--lock);
+    color: var(--surface);
+  }
+  .credit {
+    margin-top: 8px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 12.5px;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .credit b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+</style>
+<div class="wrap">
+  <header>
+    <h1>
+      Арбитр эфира
+      <span class="hint num" style="font-family: var(--mono); font-weight: 500"
+        >онлайн v10</span
+      >
+    </h1>
+    <nav role="tablist" id="nav" hidden>
+      <button role="tab" data-tab="run" aria-selected="true">Дебаты</button>
+      <button role="tab" data-tab="cfg" aria-selected="false" id="tabCfgBtn">
+        Регламент
+      </button>
+      <button role="tab" data-tab="log" aria-selected="false">Журнал</button>
+    </nav>
+  </header>
+
+  <!-- LOBBY: host -->
+  <section id="lobbyHost" class="panel stack" hidden>
+    <div class="phase-title">Новые дебаты</div>
+    <fieldset class="roles">
+      <legend class="hint">Ваша роль</legend>
+      <label for="roleCombo"
+        ><input type="radio" name="role" id="roleCombo" value="combo" checked />
+        <span
+          ><b>Модератор и Спикер 1</b><br /><span class="hint"
+            >вы спорите сами и ведёте дебаты; одна ссылка для собеседника</span
+          ></span
+        ></label
+      >
+      <label for="roleMod"
+        ><input type="radio" name="role" id="roleMod" value="mod" />
+        <span
+          ><b>Только модератор</b><br /><span class="hint"
+            >спорят двое других; вас слышно всегда, ваша речь не учитывается;
+            две ссылки</span
+          ></span
+        ></label
+      >
+    </fieldset>
+    <div class="field">
+      <label class="hint" for="myNameH">Ваше имя</label
+      ><input type="text" id="myNameH" placeholder="Анна" />
+    </div>
+    <label class="row hint" for="camH" style="gap: 8px"
+      ><input type="checkbox" id="camH" checked /> С видео</label
+    >
+    <button class="btn primary" id="bCreate">Создать комнату</button>
+    <div class="hint">
+      Регламент можно задать заранее на вкладке «Регламент» вверху.
+    </div>
+    <div class="hint" id="hostErr"></div>
+  </section>
+
+  <!-- LOBBY: guest -->
+  <section id="lobbyGuest" class="panel stack" hidden>
+    <div class="phase-title" id="guestTitle">Вас пригласили на дебаты</div>
+    <p class="hint" style="margin: 0">
+      Браузер попросит доступ к микрофону и камере. Лучше говорить в наушниках.
+    </p>
+    <div class="field">
+      <label class="hint" for="myNameG">Ваше имя</label
+      ><input type="text" id="myNameG" placeholder="Борис" />
+    </div>
+    <label class="row hint" for="camG" style="gap: 8px"
+      ><input type="checkbox" id="camG" checked /> С видео</label
+    >
+    <button class="btn primary" id="bJoin">Войти</button>
+    <div class="hint" id="guestErr"></div>
+  </section>
+
+  <!-- INVITE (host) -->
+  <section id="invite" class="panel stack" hidden>
+    <div class="row" style="justify-content: space-between">
+      <span class="label" id="inviteTitle">Ссылки</span
+      ><span class="chip" id="connChip">ждём</span>
+    </div>
+    <button class="btn" id="bNewLink" hidden>Создать новую ссылку</button>
+    <div class="stack" id="linkRow0" style="gap: 6px">
+      <span class="hint" id="linkLbl0">Ссылка для Спикера 1</span>
+      <input type="text" id="linkBox0" class="linkBox" readonly />
+      <div class="row">
+        <button class="btn" data-copy="0">Скопировать</button
+        ><button class="btn" data-share="0" hidden>Отправить…</button
+        ><span class="chip" id="slotChip0">не подключён</span>
+      </div>
+    </div>
+    <div class="stack" id="linkRow1" style="gap: 6px">
+      <span class="hint" id="linkLbl1">Ссылка для Спикера 2</span>
+      <input type="text" id="linkBox1" class="linkBox" readonly />
+      <div class="row">
+        <button class="btn" data-copy="1">Скопировать</button
+        ><button class="btn" data-share="1" hidden>Отправить…</button
+        ><span class="chip" id="slotChip1">не подключён</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- RUN -->
+  <section id="tab-run" class="stack" hidden>
+    <div class="stage" id="stage">
+      <div id="tiles" data-n="0"></div>
+      <div id="tilesEmpty">Ждём участников</div>
+      <video id="localVideo" autoplay playsinline muted></video>
+      <button class="btn camBtn" id="bCam" hidden>Выключить камеру</button>
+    </div>
+    <div class="banner" id="myBanner">—</div>
+    <button class="btn lockBtn" id="bLock" aria-pressed="false" hidden>
+      Запретить перебивать
+    </button>
+    <div class="panel phase">
+      <div class="phase-top">
+        <span class="label" id="phStep">Фаза</span
+        ><span class="label num" id="phDur"></span>
+      </div>
+      <div class="phase-title" id="phTitle">—</div>
+      <div class="clock" id="clock">0:00</div>
+      <div class="bar"><i id="bar"></i></div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="pads">
+      <div class="pad" data-s="0" id="pad0">
+        <div class="nm"><i class="dot"></i><span id="nm0">Спикер 1</span></div>
+        <div class="big" id="talk0">0:00</div>
+        <div class="sub" id="sub0"></div>
+      </div>
+      <div class="pad" data-s="1" id="pad1">
+        <div class="nm"><i class="dot"></i><span id="nm1">Спикер 2</span></div>
+        <div class="big" id="talk1">0:00</div>
+        <div class="sub" id="sub1"></div>
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn mute" id="bMute" aria-pressed="false">
+        Выключить мой микрофон
+      </button>
+      <div class="meter" style="flex: 1; min-width: 80px; height: 8px">
+        <i id="myLv"></i>
+      </div>
+      <span class="hint num" id="myMicTxt">—</span>
+    </div>
+    <div class="panel beam">
+      <div class="beam-row">
+        <span class="label">Накопленный штраф</span
+        ><span class="num" id="limTxt"></span>
+      </div>
+      <div class="track">
+        <div class="axis"></div>
+        <div class="mid"></div>
+        <div class="lim" id="limL"></div>
+        <div class="lim" id="limR"></div>
+        <div class="mark" id="mark"></div>
+      </div>
+      <div class="beam-row">
+        <span
+          ><b id="bn0">Спикер 1</b>
+          <span class="num" id="acc0">0:00</span></span
+        ><span
+          ><span class="num" id="acc1">0:00</span>
+          <b id="bn1">Спикер 2</b></span
+        >
+      </div>
+    </div>
+    <div class="ctrls" id="hostCtrls" hidden>
+      <button class="btn primary" id="bStart">Старт</button>
+      <button class="btn" id="bEnd">Завершить фазу</button>
+      <button class="btn" id="bReset">Сначала</button>
+    </div>
+    <div class="hint" id="guestHint" hidden>
+      Таймером управляет модератор. На паузе микрофоны спикеров включены.
+    </div>
+    <div class="panel">
+      <div class="label" style="margin-bottom: 6px">План</div>
+      <ol class="plan" id="plan"></ol>
+    </div>
+  </section>
+
+  <!-- CONFIG (host only) -->
+  <section id="tab-cfg" class="stack" hidden>
+    <div class="panel stack">
+      <div class="label">Участники и лимит</div>
+      <div class="row">
+        <div class="field">
+          <label class="hint" for="n0" id="n0lbl">Спикер 1 (вы)</label
+          ><input type="text" id="n0" />
+        </div>
+        <div class="field">
+          <label class="hint" for="n1">Спикер 2</label
+          ><input type="text" id="n1" />
+        </div>
+      </div>
+      <div class="row">
+        <label for="lim">Lim.fee, мин</label
+        ><input type="number" id="lim" min="0.1" step="any" />
+      </div>
+    </div>
+    <div class="panel stack">
+      <div class="label">Запрет перебивать (Z)</div>
+      <div class="row">
+        <label for="zt">Z.t, сек</label
+        ><input type="number" id="zt" min="0" step="1" /><label for="zfee"
+          >Z.fee</label
+        ><input type="number" id="zfee" min="0" step="any" />
+      </div>
+      <div class="hint">
+        Выступающий в блоке с Int = 1 может нажать «Запретить перебивать».
+        Оппонент видит обратный отсчёт Z.t секунд, затем его микрофон
+        выключается, пока выступающий не снимет запрет. Время запрета × Z.fee
+        прибавляется к штрафу выступающего и вычитается из штрафа оппонента.
+      </div>
+    </div>
+    <div class="panel stack">
+      <div class="label">Пары блоков N и периоды K</div>
+      <div class="tbl">
+        <table>
+          <thead>
+            <tr>
+              <th>N</th>
+              <th>N.t, мин</th>
+              <th>Int</th>
+              <th>fee</th>
+              <th>K</th>
+              <th>K.t, мин</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="pairs"></tbody>
+        </table>
+      </div>
+      <div class="row">
+        <button class="btn" id="bAdd">Добавить пару</button
+        ><button class="btn primary" id="bApply">
+          Применить и начать заново
+        </button>
+      </div>
+      <div class="hint">
+        Время в минутах, можно дробное: 0.25 = 15 с, 0.5 = 30 с. Int = 1: можно
+        перебивать, время перебивания умножается на fee. Int = 0: микрофон
+        соперника выключается автоматически.
+      </div>
+    </div>
+    <div class="panel stack">
+      <div class="label">Чувствительность</div>
+      <div class="row">
+        <label for="sens">Порог речи, дБ над шумом</label
+        ><input type="number" id="sens" value="10" min="3" max="40" />
+      </div>
+      <div class="hint">
+        Если речь не замечается, уменьшите порог; если срабатывает на шум,
+        увеличьте. У каждого участника порог свой.
+      </div>
+    </div>
+  </section>
+
+  <!-- LOG -->
+  <section id="tab-log" class="stack" hidden>
+    <div class="panel"><div class="log" id="log"></div></div>
+  </section>
+  <footer class="credit">
+    <div>
+      <b>Арбитр эфира</b> — автор идеи и протокола справедливой дискуссии
+      <b>Leonid V. Postnov</b>
+    </div>
+    <div>
+      © 2026 Leonid V. Postnov · свободная лицензия GNU GPL-3.0 · указание
+      автора сохраняется во всех версиях
+    </div>
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+  // ENGINE START
+  function fmt(sec) {
+    const s = Math.round(sec);
+    const a = Math.abs(s);
+    return (
+      (s < 0 ? "−" : "") +
+      Math.floor(a / 60) +
+      ":" +
+      String(a % 60).padStart(2, "0")
+    );
+  }
+  function buildPlan(cfg) {
+    const q = [];
+    cfg.pairs.forEach((p, n) => {
+      q.push({ type: "block", n, owner: 0, dur: p.t });
+      q.push({ type: "block", n, owner: 1, dur: p.t });
+      q.push({ type: "check", src: "pair", n });
+      if (p.k) {
+        q.push({ type: "k", n, dur: p.kt });
+        q.push({ type: "check", src: "k", n });
+      }
+    });
+    q.push({ type: "final" });
+    return q;
+  }
+  class Engine {
+    constructor(cfg) {
+      this.cfg = cfg;
+      this.A = 0;
+      this.q = buildPlan(cfg);
+      this.i = -1;
+      this.log = [];
+      this.pair = {};
+      this.kres = {};
+      this.cur = null;
+      this.done = false;
+      this.advance();
+    }
+    nm(s) {
+      return this.cfg.names[s];
+    }
+    L(text, cls) {
+      this.log.push({ text, cls: cls || "" });
+    }
+    zt() {
+      return this.cfg.zt ?? 5;
+    }
+    zfee() {
+      return this.cfg.zfee ?? 2;
+    }
+    allowed(ph, s) {
+      if (ph.type === "block") {
+        if (s === ph.owner) return true;
+        if (this.cfg.pairs[ph.n].int !== 1) return false;
+        return !(
+          this.cur &&
+          this.cur.ph === ph &&
+          this.cur.lock.state === "on"
+        ); // Z: the owner has shut the opponent out
+      }
+      if (ph.type === "k") return true;
+      return s === ph.who;
+    }
+    lockAvailable() {
+      const c = this.cur;
+      return !!(c && c.ph.type === "block" && this.cfg.pairs[c.ph.n].int === 1);
+    }
+    lockStart() {
+      const c = this.cur;
+      if (!this.lockAvailable() || c.lock.state !== "off") return false;
+      c.lock.uses++;
+      const t = this.zt();
+      if (t <= 0) {
+        c.lock.state = "on";
+        c.lock.left = 0;
+      } else {
+        c.lock.state = "count";
+        c.lock.left = t;
+      }
+      return true;
+    }
+    lockStop() {
+      const c = this.cur;
+      if (!c || c.lock.state === "off") return false;
+      c.lock.state = "off";
+      c.lock.left = 0;
+      return true;
+    }
+    advance() {
+      this.i++;
+      while (this.i < this.q.length) {
+        const ph = this.q[this.i];
+        if (ph.type === "check") {
+          this.runCheck(ph);
+          this.i++;
+          continue;
+        }
+        if (ph.type === "final") {
+          if (Math.abs(this.A) < 0.5) {
+            this.L(
+              "Все блоки исчерпаны, AccFee = 0: заключительное слово не требуется.",
+              "g",
+            );
+            this.i++;
+            continue;
+          }
+          ph.who = this.A > 0 ? 1 : 0;
+          ph.dur = Math.abs(this.A);
+          this.L(
+            `Все блоки исчерпаны. Отрицательный AccFee у участника «${this.nm(ph.who)}» → заключительное слово ${fmt(ph.dur)}.`,
+            "g",
+          );
+        }
+        this.cur = {
+          ph,
+          elapsed: 0,
+          talk: [0, 0],
+          blocked: [0, 0],
+          lock: { state: "off", left: 0, time: 0, uses: 0 },
+        };
+        return;
+      }
+      this.cur = null;
+      this.done = true;
+      this.L("Дебаты завершены.", "h");
+    }
+    tick(dt, act) {
+      const c = this.cur;
+      if (!c) return false;
+      const step = Math.min(dt, c.ph.dur - c.elapsed);
+      c.elapsed += step;
+      const L = c.lock;
+      if (L.state === "count") {
+        L.left -= step;
+        if (L.left <= 0) {
+          L.left = 0;
+          L.state = "on";
+        }
+      } else if (L.state === "on") L.time += step;
+      for (const s of [0, 1])
+        if (act[s]) {
+          if (this.allowed(c.ph, s)) c.talk[s] += step;
+          else c.blocked[s] += step;
+        }
+      if (c.elapsed >= c.ph.dur - 1e-9) {
+        this.finish();
+        return true;
+      }
+      return false;
+    }
+    finish() {
+      const c = this.cur,
+        ph = c.ph;
+      if (!c) return;
+      if (ph.type === "block") {
+        const o = 1 - ph.owner,
+          p = this.pair[ph.n] || (this.pair[ph.n] = { int: [0, 0], z: [0, 0] });
+        p.int[o] = c.talk[o];
+        p.z[ph.owner] = c.lock.time;
+        if (ph.owner === 0) this.L(`Пара ${ph.n + 1}`, "h");
+        let t = `Блок «${this.nm(ph.owner)}» (${fmt(c.elapsed)}): говорил ${fmt(c.talk[ph.owner])}; «${this.nm(o)}» перебивал ${fmt(c.talk[o])}.`;
+        if (c.lock.uses > 0)
+          t += ` Запрещал(а) перебивать ${c.lock.uses} раз(а): у «${this.nm(o)}» был выключен микрофон ${fmt(c.lock.time)} (Z.fee ×${this.zfee()}).`;
+        if (c.blocked[o] > 0.5)
+          t += ` Речь при выключенном микрофоне (${fmt(c.blocked[o])}) не учитывается.`;
+        this.L(t);
+      } else if (ph.type === "k") {
+        this.kres[ph.n] = [c.talk[0], c.talk[1]];
+        this.L(`Период K.${ph.n + 1}`, "h");
+        this.L(
+          `Равный эфир ${fmt(c.elapsed)}: «${this.nm(0)}» ${fmt(c.talk[0])}, «${this.nm(1)}» ${fmt(c.talk[1])}.`,
+        );
+      } else if (ph.type === "add") {
+        const fact = Math.min(c.elapsed, ph.dur),
+          prev = this.A;
+        this.A += ph.pen === 0 ? -fact : fact;
+        const pi = ph.pen + 1,
+          pv = ph.pen === 0 ? prev : -prev,
+          nv = ph.pen === 0 ? this.A : -this.A;
+        this.L(
+          `T.add.${ph.who + 1}: использовано ${fmt(fact)} из ${fmt(ph.dur)}.`,
+        );
+        this.L(
+          `AccFee.${pi} = ${fmt(pv)} − ${fmt(fact)} = ${fmt(nv)};  AccFee.${ph.who + 1} = ${fmt(-nv)}`,
+          "f",
+        );
+      } else if (ph.type === "final") {
+        this.L(
+          `Заключительное слово «${this.nm(ph.who)}»: использовано ${fmt(Math.min(c.elapsed, ph.dur))} из ${fmt(ph.dur)}.`,
+        );
+      }
+      this.advance();
+    }
+    runCheck(ph) {
+      const prev = this.A,
+        n = ph.n;
+      if (ph.src === "pair") {
+        const p = this.cfg.pairs[n],
+          fee = p.int ? p.fee : 0,
+          T = this.pair[n] ? this.pair[n].int : [0, 0],
+          Z = (this.pair[n] && this.pair[n].z) || [0, 0],
+          zf = this.zfee();
+        this.A = prev + T[0] * fee - T[1] * fee + Z[0] * zf - Z[1] * zf;
+        const zs =
+          Z[0] > 0.5 || Z[1] > 0.5
+            ? ` + ${fmt(Z[0])}×${zf} − ${fmt(Z[1])}×${zf}`
+            : "";
+        this.L(
+          `AccFee.1 = ${fmt(prev)} + ${fmt(T[0])}×${fee} − ${fmt(T[1])}×${fee}${zs} + 0 = ${fmt(this.A)};  AccFee.2 = ${fmt(-this.A)}`,
+          "f",
+        );
+      } else {
+        const k = this.kres[n] || [0, 0];
+        this.A = prev + k[0] - k[1];
+        this.L(
+          `AccFee.1 = ${fmt(prev)} + 0 − 0 + (${fmt(k[0])} − ${fmt(k[1])}) = ${fmt(this.A)};  AccFee.2 = ${fmt(-this.A)}`,
+          "f",
+        );
+      }
+      const last = !this.q
+        .slice(this.i + 1)
+        .some((x) => x.type === "block" || x.type === "k");
+      if (last) return;
+      const lim = this.cfg.lim;
+      if (this.A >= lim - 1e-6) {
+        this.q.splice(this.i + 1, 0, {
+          type: "add",
+          who: 1,
+          pen: 0,
+          dur: this.A,
+        });
+        this.L(
+          `AccFee.1 ≥ Lim.fee (${fmt(lim)}) → «${this.nm(1)}» получает T.add = ${fmt(this.A)} без перебиваний.`,
+          "w",
+        );
+      } else if (-this.A >= lim - 1e-6) {
+        this.q.splice(this.i + 1, 0, {
+          type: "add",
+          who: 0,
+          pen: 1,
+          dur: -this.A,
+        });
+        this.L(
+          `AccFee.2 ≥ Lim.fee (${fmt(lim)}) → «${this.nm(0)}» получает T.add = ${fmt(-this.A)} без перебиваний.`,
+          "w",
+        );
+      } else
+        this.L(
+          `Lim.fee (${fmt(lim)}) не преодолён, впереди ещё блоки → T.add не даётся.`,
+        );
+    }
+  }
+  function replay(cfg, script) {
+    const e = new Engine(cfg);
+    for (const it of script) {
+      if (!e.cur) break;
+      const c = e.cur;
+      c.elapsed = it.elapsed ?? c.ph.dur;
+      c.talk = it.talk || [0, 0];
+      e.finish();
+    }
+    return e;
+  }
+  const DEMO_CFG = {
+    names: ["Спикер 1", "Спикер 2"],
+    lim: 180,
+    pairs: [
+      { t: 300, int: 0, fee: 1, k: true, kt: 480 },
+      { t: 600, int: 1, fee: 2, k: true, kt: 480 },
+    ],
+  };
+  const DEMO_SCRIPT = [
+    { talk: [300, 0] },
+    { talk: [0, 300] },
+    { talk: [360, 180] },
+    { elapsed: 120, talk: [0, 120] },
+    { talk: [600, 120] },
+    { talk: [60, 600] },
+    { talk: [300, 300] },
+    { elapsed: 60, talk: [60, 0] },
+  ];
+  // ENGINE END
+
+  const $ = (id) => document.getElementById(id);
+  let wake = null;
+  const PREFIX = "arbiter-efira-";
+  const HP = new URLSearchParams(location.hash.slice(1));
+  const roomFromHash = HP.get("r");
+  const ROLE = roomFromHash ? "guest" : "host";
+  let MODE = "combo"; // host: 'combo' (host is speaker 1) or 'mod' (host only moderates)
+  let ME = ROLE === "guest" ? (HP.get("s") === "1" ? 0 : 1) : 0; // speaker index of this device; -1 = pure moderator
+  let cfg = JSON.parse(JSON.stringify(DEMO_CFG));
+  try {
+    const s = localStorage.getItem("arbiter.online.cfg");
+    if (s) cfg = JSON.parse(s);
+  } catch (e) {}
+  let modName = "Модератор";
+  let eng = null,
+    running = false,
+    snap = null,
+    logCache = [],
+    peer = null;
+  let selfMute = false,
+    lastAllowed = true;
+
+  /* ---------- tabs ---------- */
+  let hostCode = null;
+  document.querySelectorAll("nav button").forEach(
+    (b) =>
+      (b.onclick = () => {
+        document
+          .querySelectorAll("nav button")
+          .forEach((x) => x.setAttribute("aria-selected", x === b));
+        ["run", "cfg", "log"].forEach(
+          (t) => ($("tab-" + t).hidden = t !== b.dataset.tab),
+        );
+        if (ROLE === "host" && !hostCode) {
+          $("tab-run").hidden = true;
+          $("lobbyHost").hidden = b.dataset.tab !== "run";
+        }
+        if (ROLE === "host" && hostCode)
+          $("invite").hidden = b.dataset.tab !== "run";
+        if (b.dataset.tab === "log") renderLog();
+      }),
+  );
+
+  /* ---------- sound ---------- */
+  let actx = null;
+  function ac() {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    return actx;
+  }
+  function beep(f = 880, d = 0.15) {
+    try {
+      const c = ac(),
+        o = c.createOscillator(),
+        g = c.createGain();
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.12, c.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + d);
+      o.connect(g).connect(c.destination);
+      o.start();
+      o.stop(c.currentTime + d);
+    } catch (e) {}
+    if (navigator.vibrate)
+      try {
+        navigator.vibrate(120);
+      } catch (e) {}
+  }
+
+  /* ---------- microphone, camera, voice activity ---------- */
+  const MIC = {
+    stream: null,
+    track: null,
+    vtrack: null,
+    an: null,
+    buf: new Float32Array(2048),
+    hist: [],
+    floor: -70,
+    hang: 0,
+    on: false,
+    lv: 0,
+  };
+  const camOn = () => !!(MIC.vtrack && MIC.vtrack.enabled);
+  async function openMic() {
+    const A = {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    };
+    const wantCam = (ROLE === "host" ? $("camH") : $("camG")).checked;
+    let st = null;
+    if (wantCam) {
+      try {
+        st = await navigator.mediaDevices.getUserMedia({
+          audio: A,
+          video: {
+            facingMode: "user",
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+            frameRate: { ideal: 15, max: 20 },
+          },
+        });
+      } catch (e) {
+        st = null;
+      }
+    }
+    if (!st) st = await navigator.mediaDevices.getUserMedia({ audio: A });
+    MIC.stream = st;
+    MIC.track = st.getAudioTracks()[0];
+    MIC.vtrack = st.getVideoTracks()[0] || null;
+    if (MIC.vtrack) {
+      $("localVideo").srcObject = new MediaStream([MIC.vtrack]);
+      $("localVideo")
+        .play()
+        .catch(() => {});
+      $("bCam").hidden = false;
+    } else $("localVideo").hidden = true;
+    const c = ac();
+    try {
+      await c.resume();
+    } catch (_) {}
+    const ana = new MediaStream([MIC.track.clone()]); // analysis copy keeps listening while the sent track is muted
+    const src = c.createMediaStreamSource(ana);
+    MIC.an = c.createAnalyser();
+    MIC.an.fftSize = 2048;
+    MIC.an.smoothingTimeConstant = 0;
+    src.connect(MIC.an);
+  }
+  function vad() {
+    if (!MIC.an) return false;
+    MIC.an.getFloatTimeDomainData(MIC.buf);
+    let s = 0;
+    for (let i = 0; i < MIC.buf.length; i++) s += MIC.buf[i] * MIC.buf[i];
+    const db = 10 * Math.log10(s / MIC.buf.length + 1e-12);
+    MIC.hist.push(db);
+    if (MIC.hist.length > 160) MIC.hist.shift();
+    if (MIC.hist.length >= 10) {
+      const a = MIC.hist.slice().sort((x, y) => x - y);
+      MIC.floor = a[Math.floor(a.length * 0.05)];
+    }
+    const sens = +$("sens").value || 10,
+      now = performance.now(),
+      over = db - MIC.floor;
+    if (over > sens) MIC.hang = now;
+    MIC.on = now - MIC.hang < 350;
+    MIC.lv = Math.max(0, Math.min(100, over * 3));
+    return MIC.on;
+  }
+  function setMyMic(allowed) {
+    lastAllowed = allowed;
+    const en = allowed && !selfMute;
+    if (MIC.track && MIC.track.enabled !== en) MIC.track.enabled = en;
+  }
+  $("bCam").onclick = () => {
+    if (!MIC.vtrack) return;
+    MIC.vtrack.enabled = !MIC.vtrack.enabled;
+    $("bCam").textContent = MIC.vtrack.enabled
+      ? "Выключить камеру"
+      : "Включить камеру";
+    $("localVideo").style.visibility = MIC.vtrack.enabled
+      ? "visible"
+      : "hidden";
+  };
+  $("bMute").onclick = () => {
+    selfMute = !selfMute;
+    $("bMute").setAttribute("aria-pressed", selfMute);
+    $("bMute").textContent = selfMute
+      ? "Включить мой микрофон"
+      : "Выключить мой микрофон";
+    setMyMic(lastAllowed);
+  };
+
+  /* ---------- video tiles ---------- */
+  const tiles = {};
+  function tile(key) {
+    if (tiles[key]) return tiles[key];
+    const w = document.createElement("div");
+    w.className = "tile";
+    const v = document.createElement("video");
+    v.autoplay = true;
+    v.playsInline = true;
+    v.setAttribute("playsinline", "");
+    const nc = document.createElement("div");
+    nc.className = "nocam";
+    const lb = document.createElement("div");
+    lb.className = "tlabel";
+    w.append(v, nc, lb);
+    $("tiles").appendChild(w);
+    return (tiles[key] = { w, v, nc, lb });
+  }
+  function attach(key, stream) {
+    const t = tile(key);
+    t.v.srcObject = stream;
+    t.v.play().catch(() => {});
+  }
+  function dropTile(key) {
+    const t = tiles[key];
+    if (t) {
+      t.v.srcObject = null;
+      t.w.remove();
+      delete tiles[key];
+    }
+  }
+
+  /* ---------- phase descriptions ---------- */
+  function describe(ph, N) {
+    if (ph.type === "block") {
+      const p = eng.cfg.pairs[ph.n],
+        o = 1 - ph.owner;
+      return {
+        title: `Пара ${ph.n + 1} · выступает ${N[ph.owner]}`,
+        chips: p.int
+          ? [["fee", `Перебивать можно · штраф ×${p.fee}`]]
+          : [["lock", `Микрофон ${N[o]} выключен`]],
+        owner: ph.owner,
+        fee: p.int ? p.fee : 0,
+      };
+    }
+    if (ph.type === "k")
+      return {
+        title: `K.${ph.n + 1} · равный доступ к эфиру`,
+        chips: [["free", "Свободный спор, говорят оба"]],
+      };
+    if (ph.type === "add")
+      return {
+        title: `Доп. время · ${N[ph.who]}`,
+        chips: [
+          ["lock", "Перебивать нельзя"],
+          ["c" + (ph.who + 1), `Компенсация за перебор ${N[ph.pen]}`],
+        ],
+        owner: ph.who,
+      };
+    return {
+      title: `Заключительное слово · ${N[ph.who]}`,
+      chips: [["lock", "Перебивать нельзя"]],
+      owner: ph.who,
+    };
+  }
+  function planLabel(ph, N) {
+    if (ph.type === "block") return `Пара ${ph.n + 1}: ${N[ph.owner]}`;
+    if (ph.type === "k") return `K.${ph.n + 1}: равный эфир`;
+    if (ph.type === "add") return `T.add: ${N[ph.who]}`;
+    return "Заключительное слово";
+  }
+
+  /* ---------- host: guests by speaker slot ---------- */
+  const G = { 0: null, 1: null }; // {conn,call,vad,last,open,peerId}
+  const pendingCalls = {};
+  const slotOpen = (i) => !!(G[i] && G[i].open);
+  function speakersPresent() {
+    return [MODE === "combo" ? true : slotOpen(0), slotOpen(1)];
+  }
+
+  function makeSnap(sp, myOn) {
+    const N = eng.cfg.names,
+      c = eng.cur;
+    const phases = eng.q.filter(
+      (x) =>
+        x.type !== "check" &&
+        !(x.type === "final" && x.dur === undefined && eng.done),
+    );
+    const curIdx = c ? phases.indexOf(c.ph) : phases.length;
+    const pres = speakersPresent();
+    const gv = (i) => (G[i] ? G[i].vad : { m: false, c: false });
+    const s = {
+      names: N,
+      lim: eng.cfg.lim,
+      A: eng.A,
+      running,
+      done: eng.done,
+      mode: MODE,
+      modName,
+      conn: pres,
+      connected: pres[0] && pres[1],
+      speaking: sp,
+      selfMuted: [
+        MODE === "combo" ? selfMute : slotOpen(0) && gv(0).m,
+        slotOpen(1) && gv(1).m,
+      ],
+      cam: [
+        MODE === "combo" ? camOn() : slotOpen(0) && gv(0).c,
+        slotOpen(1) && gv(1).c,
+      ],
+      modCam: camOn(),
+      modSpeaking: MODE === "mod" && myOn && !selfMute,
+      plan: phases.map((ph, i) => ({
+        l: planLabel(ph, N),
+        d: ph.dur,
+        st: i < curIdx ? "done" : i === curIdx ? "now" : "",
+      })),
+      ph: null,
+      allowed: [true, true],
+    };
+    if (c) {
+      const d = describe(c.ph, N);
+      const Lk = c.lock,
+        zf = eng.zfee();
+      s.lock = {
+        state: Lk.state,
+        left: Lk.left,
+        time: Lk.time,
+        avail: eng.lockAvailable(),
+        owner: c.ph.type === "block" ? c.ph.owner : null,
+        zfee: zf,
+      };
+      if (Lk.state === "count")
+        d.chips = d.chips.concat([
+          ["lock", `Запрет перебивать через ${Math.ceil(Lk.left)} с`],
+        ]);
+      else if (Lk.state === "on")
+        d.chips = d.chips.concat([
+          ["lock", `Перебивать запрещено · ${fmt(Lk.time)} × ${zf}`],
+        ]);
+      s.ph = {
+        idx: curIdx,
+        total: phases.length,
+        title: d.title,
+        chips: d.chips,
+        dur: c.ph.dur,
+        elapsed: c.elapsed,
+        talk: c.talk,
+        owner: d.owner,
+        fee: d.fee || 0,
+        type: c.ph.type,
+      };
+      if (running) s.allowed = [eng.allowed(c.ph, 0), eng.allowed(c.ph, 1)];
+    }
+    return s;
+  }
+
+  /* ---------- render (all devices) ---------- */
+  function viewerIndex(s) {
+    return ROLE === "host" ? (s.mode === "combo" ? 0 : -1) : ME;
+  }
+  function render(s) {
+    if (!s) return;
+    const N = s.names,
+      me = viewerIndex(s);
+    $("nm0").textContent = $("bn0").textContent = N[0];
+    $("nm1").textContent = $("bn1").textContent = N[1];
+    renderTiles(s);
+    const b = $("myBanner");
+    let cls = "",
+      txt = "";
+    const nConn = (s.conn[0] ? 1 : 0) + (s.conn[1] ? 1 : 0);
+    if (ROLE === "guest" && !guestLinked) {
+      txt = "Связь с модератором потеряна. Переподключаемся…";
+      cls = "lock";
+    } else if (me === -1) {
+      if (!s.connected) {
+        txt = `Ждём спикеров: подключено ${nConn} из 2`;
+        cls = "idle";
+      } else if (s.done) {
+        txt = "Дебаты завершены";
+        cls = "idle";
+      } else {
+        txt = selfMute
+          ? "Вы модератор. Ваш микрофон выключен вами"
+          : "Вы модератор: вас слышат всегда, ваша речь не учитывается";
+        cls = selfMute ? "lock" : "free";
+      }
+    } else if (!s.connected) {
+      txt =
+        ROLE === "host"
+          ? "Собеседник ещё не подключился"
+          : "Ждём второго участника";
+      cls = "idle";
+    } else if (s.done) {
+      txt = "Дебаты завершены";
+      cls = "idle";
+    } else if (!s.running) {
+      txt = "Пауза: микрофоны спикеров включены";
+      cls = "idle";
+    } else if (!s.allowed[me]) {
+      txt =
+        s.lock && s.lock.state === "on" && s.lock.owner !== me
+          ? "Оппонент запретил перебивать: ваш микрофон выключен"
+          : "Ваш микрофон выключен";
+      cls = "lock";
+    } else if (selfMute) {
+      txt = "Вы выключили свой микрофон: речь не учитывается";
+      cls = "lock";
+    } else if (s.ph.type === "k") {
+      txt = "Свободный спор: говорите оба";
+      cls = "free";
+    } else if (s.ph.owner === me && s.lock && s.lock.state === "count") {
+      txt = `Оппонент не сможет вас перебивать через ${Math.ceil(s.lock.left)} с`;
+      cls = "mine";
+    } else if (s.ph.owner === me && s.lock && s.lock.state === "on") {
+      txt = `Оппонент не может вас перебивать · вам в штраф ${fmt(s.lock.time)} × ${s.lock.zfee}`;
+      cls = "mine";
+    } else if (
+      s.ph.owner !== undefined &&
+      s.ph.owner !== me &&
+      s.lock &&
+      s.lock.state === "count"
+    ) {
+      txt = `Оппонент запретил перебивать: микрофон выключится через ${Math.ceil(s.lock.left)} с`;
+      cls = "lock";
+    } else if (s.ph.owner === me) {
+      txt =
+        s.ph.type === "block"
+          ? "Ваше время"
+          : s.ph.type === "add"
+            ? "Ваше дополнительное время"
+            : "Ваше заключительное слово";
+      cls = "mine";
+    } else {
+      txt = `Перебивать можно, но секунда идёт за ${s.ph.fee}`;
+      cls = "fee";
+    }
+    b.textContent = txt;
+    b.className = "banner " + cls;
+    const lb = $("bLock"),
+      canLock =
+        me >= 0 &&
+        s.running &&
+        s.connected &&
+        s.lock &&
+        s.lock.avail &&
+        s.lock.owner === me;
+    lb.hidden = !canLock;
+    if (canLock) {
+      const off = s.lock.state === "off";
+      lb.textContent = off ? "Запретить перебивать" : "Разрешить перебивать";
+      lb.setAttribute("aria-pressed", !off);
+    }
+    const ls = s.lock ? s.lock.state : "off";
+    if (ls !== lastLockSeen) {
+      if (ls === "count") beep(520, 0.2);
+      else if (ls === "on") beep(400, 0.3);
+      lastLockSeen = ls;
+    }
+    if (s.ph) {
+      $("phStep").textContent =
+        `Фаза ${s.ph.idx + 1} из ${s.ph.total}${s.running ? "" : " · пауза"}`;
+      $("phDur").textContent = fmt(s.ph.dur);
+      $("phTitle").textContent = s.ph.title;
+      $("clock").textContent = fmt(
+        Math.max(0, Math.ceil(s.ph.dur - s.ph.elapsed)),
+      );
+      $("bar").style.width = (100 * s.ph.elapsed) / s.ph.dur + "%";
+      $("chips").innerHTML = "";
+      s.ph.chips.forEach(([k, t]) => {
+        const x = document.createElement("span");
+        x.className = "chip " + k;
+        x.textContent = t;
+        $("chips").appendChild(x);
+      });
+      for (const i of [0, 1]) {
+        $("talk" + i).textContent = fmt(s.ph.talk[i]);
+        const sm = s.selfMuted && s.selfMuted[i];
+        $("sub" + i).textContent = !s.conn[i]
+          ? "не подключён"
+          : sm
+            ? "выключил(а) микрофон"
+            : !s.allowed[i]
+              ? "микрофон выключен"
+              : s.ph.owner === undefined
+                ? "в этом споре"
+                : s.ph.owner === i
+                  ? "своё время"
+                  : "перебивал";
+      }
+    } else {
+      $("phStep").textContent = "Готово";
+      $("phTitle").textContent = "Итоги во вкладке «Журнал»";
+      $("clock").textContent = "0:00";
+      $("bar").style.width = "100%";
+      $("chips").innerHTML = "";
+      $("phDur").textContent = "";
+    }
+    for (const i of [0, 1]) {
+      $("pad" + i).classList.toggle("on", !!s.speaking[i]);
+      $("pad" + i).classList.toggle("muted", !s.allowed[i] || !s.conn[i]);
+      $("pad" + i).classList.toggle("me", i === me);
+    }
+    const A = s.A,
+      lim = s.lim,
+      span = Math.max(lim * 2, Math.abs(A) * 1.2, 60);
+    $("acc0").textContent = fmt(A);
+    $("acc1").textContent = fmt(-A);
+    $("limTxt").textContent = "Lim.fee " + fmt(lim);
+    $("limL").style.left = 50 - (50 * lim) / span + "%";
+    $("limR").style.left = 50 + (50 * lim) / span + "%";
+    $("mark").style.left = 50 - (50 * A) / span + "%";
+    const ol = $("plan");
+    ol.innerHTML = "";
+    s.plan.forEach((p) => {
+      const li = document.createElement("li");
+      li.className = p.st;
+      const a = document.createElement("span");
+      a.textContent = p.l;
+      const c = document.createElement("span");
+      c.className = "num";
+      c.textContent = p.d !== undefined ? fmt(p.d) : "по итогу";
+      li.append(a, c);
+      ol.appendChild(li);
+    });
+    if (ROLE === "host") {
+      $("bStart").textContent = s.done
+        ? "Завершено"
+        : running
+          ? "Пауза"
+          : s.ph && s.ph.elapsed > 0
+            ? "Продолжить"
+            : "Старт";
+      $("bStart").disabled = s.done;
+      $("bEnd").disabled = !s.ph;
+    }
+    $("myLv").style.width = MIC.lv + "%";
+    $("myMicTxt").textContent = !MIC.track
+      ? "нет доступа"
+      : selfMute
+        ? "выключен вами"
+        : MIC.track.enabled
+          ? MIC.on
+            ? "говорите"
+            : "слышу"
+          : "выключен";
+  }
+  let lastLockSeen = "off";
+  function renderTiles(s) {
+    const items = [];
+    if (ROLE === "host") {
+      for (const i of [0, 1])
+        if (tiles["g" + i])
+          items.push([
+            "g" + i,
+            s.names[i],
+            s.speaking[i],
+            s.cam[i],
+            String(i),
+            !s.allowed[i],
+          ]);
+    } else {
+      if (tiles.host) {
+        if (s.mode === "combo")
+          items.push([
+            "host",
+            s.names[0],
+            s.speaking[0],
+            s.cam[0],
+            "0",
+            !s.allowed[0],
+          ]);
+        else
+          items.push([
+            "host",
+            s.modName + " · модератор",
+            s.modSpeaking,
+            s.modCam,
+            "m",
+            false,
+          ]);
+      }
+      if (tiles.peer) {
+        const o = 1 - ME;
+        items.push([
+          "peer",
+          s.names[o],
+          s.speaking[o],
+          s.cam[o],
+          String(o),
+          !s.allowed[o],
+        ]);
+      }
+    }
+    for (const [k, name, spk, cam, ds, mut] of items) {
+      const t = tiles[k];
+      t.w.dataset.s = ds;
+      t.w.classList.toggle("talk", !!spk);
+      t.nc.hidden = !!cam;
+      t.nc.textContent = name + ": без видео";
+      t.lb.textContent = name + (mut ? " · без звука" : "");
+    }
+    $("tilesEmpty").hidden = items.length > 0;
+    $("tiles").dataset.n = items.length;
+  }
+  function renderLog() {
+    const box = $("log");
+    box.innerHTML = "";
+    const items = ROLE === "host" ? (eng ? eng.log : []) : logCache;
+    if (!items.length) {
+      const d = document.createElement("div");
+      d.className = "hint";
+      d.textContent = "Записи появятся после первой завершённой фазы.";
+      box.appendChild(d);
+      return;
+    }
+    items.forEach((it) => {
+      const d = document.createElement("div");
+      d.className = it.cls;
+      d.textContent = it.text;
+      box.appendChild(d);
+    });
+  }
+
+  /* ---------- host networking ---------- */
+  function rid() {
+    const a = "abcdefghjkmnpqrstuvwxyz23456789";
+    let s = "";
+    for (let i = 0; i < 6; i++) s += a[Math.floor(Math.random() * a.length)];
+    return s;
+  }
+  let hostRetry = null;
+  function savedCode() {
+    try {
+      const r = JSON.parse(
+        sessionStorage.getItem("arbiter.online.room") || "null",
+      );
+      if (r && Date.now() - r.t < 12 * 3600e3) return r.code;
+    } catch (e) {}
+    return null;
+  }
+  function saveCode(c) {
+    try {
+      sessionStorage.setItem(
+        "arbiter.online.room",
+        JSON.stringify({ code: c, t: Date.now() }),
+      );
+    } catch (e) {}
+  }
+  function broadcast(obj) {
+    for (const i of [0, 1])
+      if (slotOpen(i))
+        try {
+          G[i].conn.send(obj);
+        } catch (e) {}
+  }
+  function updateChips() {
+    for (const i of [0, 1]) {
+      const ch = $("slotChip" + i);
+      const on = slotOpen(i);
+      ch.textContent = on ? "на связи" : "не подключён";
+      ch.className = "chip " + (on ? "free" : "idle");
+    }
+    const pres = speakersPresent(),
+      n = (MODE === "combo" ? 0 : pres[0] ? 1 : 0) + (pres[1] ? 1 : 0),
+      need = MODE === "combo" ? 1 : 2;
+    $("connChip").textContent =
+      n === need ? "все на связи" : `подключено ${n} из ${need}`;
+    $("connChip").className = "chip " + (n === need ? "free" : "idle");
+  }
+  $("bCreate").onclick = async () => {
+    $("hostErr").textContent = "";
+    $("bCreate").disabled = true;
+    MODE = $("roleMod").checked ? "mod" : "combo";
+    ME = MODE === "combo" ? 0 : -1;
+    try {
+      await openMic();
+    } catch (e) {
+      $("hostErr").textContent =
+        "Нет доступа к микрофону. Разрешите его в настройках браузера для этого сайта и попробуйте снова.";
+      $("bCreate").disabled = false;
+      return;
+    }
+    if (typeof Peer === "undefined") {
+      $("hostErr").textContent =
+        "Не загрузился модуль связи. Проверьте интернет и обновите страницу.";
+      $("bCreate").disabled = false;
+      return;
+    }
+    const nm = $("myNameH").value.trim();
+    if (MODE === "combo") {
+      if (nm) cfg.names[0] = nm;
+    } else {
+      modName = nm || "Модератор";
+    }
+    $("n0lbl").textContent = MODE === "combo" ? "Спикер 1 (вы)" : "Спикер 1";
+    hostCode = savedCode() || rid();
+    saveCode(hostCode);
+    eng = new Engine(cfg);
+    fillCfg();
+    const base = location.origin + location.pathname + "#r=" + hostCode;
+    $("linkBox0").value = base + "&s=1";
+    $("linkBox1").value = base + "&s=2";
+    document
+      .querySelectorAll("[data-share]")
+      .forEach((x) => (x.hidden = !navigator.share));
+    $("linkRow0").hidden = MODE === "combo";
+    $("linkLbl1").textContent =
+      MODE === "combo" ? "Ссылка для собеседника" : "Ссылка для Спикера 2";
+    $("inviteTitle").textContent =
+      MODE === "combo" ? "Приглашение" : "Приглашения спикерам";
+    $("lobbyHost").hidden = true;
+    $("invite").hidden = false;
+    $("nav").hidden = false;
+    $("tab-run").hidden = false;
+    $("hostCtrls").hidden = false;
+    updateChips();
+    grabWake();
+    startHostPeer();
+  };
+  let hostFails = 0;
+  function hostRetryIn(ms, why) {
+    clearTimeout(hostRetry);
+    $("connChip").textContent = why;
+    $("connChip").className = "chip lock";
+    hostRetry = setTimeout(startHostPeer, ms);
+  }
+  function startHostPeer() {
+    clearTimeout(hostRetry);
+    const old = peer;
+    peer = null;
+    try {
+      old && !old.destroyed && old.destroy();
+    } catch (_) {}
+    $("connChip").textContent = "подключаемся к серверу…";
+    $("connChip").className = "chip idle";
+    const p = new Peer(PREFIX + hostCode, { debug: 1 });
+    peer = p;
+    const live = () => peer === p && !p.destroyed;
+    p.on("open", () => {
+      if (!live()) return;
+      hostFails = 0;
+      $("bNewLink").hidden = true;
+      updateChips();
+    });
+    p.on("error", (e) => {
+      if (!live()) return;
+      if (e.type === "unavailable-id") {
+        hostFails++;
+        if (hostFails >= 3) $("bNewLink").hidden = false;
+        hostRetryIn(
+          5000,
+          `адрес комнаты ещё занят старой сессией, ждём… (${hostFails})`,
+        );
+      } else if (
+        ["network", "server-error", "socket-error", "socket-closed"].includes(
+          e.type,
+        )
+      ) {
+        hostRetryIn(4000, "нет связи с сервером комнат, повторяем…");
+      }
+    });
+    p.on("disconnected", () => {
+      if (!live()) return;
+      $("connChip").textContent = "восстанавливаем связь…";
+      $("connChip").className = "chip lock";
+      setTimeout(() => {
+        if (live() && p.disconnected)
+          try {
+            p.reconnect();
+          } catch (_) {
+            hostRetryIn(3000, "восстанавливаем комнату…");
+          }
+      }, 1000);
+    });
+    p.on("connection", (c) => {
+      if (!live()) return;
+      c.on("data", (d) => {
+        if (d.t === "hello") {
+          const slot = d.slot;
+          if ((slot !== 0 && slot !== 1) || (MODE === "combo" && slot === 0)) {
+            try {
+              c.send({ t: "busy" });
+            } catch (_) {}
+            setTimeout(() => c.close(), 500);
+            return;
+          }
+          const old = G[slot];
+          if (old && old.conn !== c) {
+            try {
+              old.conn.close();
+            } catch (_) {}
+            try {
+              old.call && old.call.close();
+            } catch (_) {}
+            dropTile("g" + slot);
+          }
+          G[slot] = {
+            conn: c,
+            call: null,
+            vad: { on: false, t: 0, m: false, c: false },
+            last: performance.now(),
+            open: true,
+            peerId: c.peer,
+          };
+          c.slot = slot;
+          if (d.name) {
+            cfg.names[slot] = d.name;
+            eng.cfg.names[slot] = d.name;
+            $("n" + slot).value = d.name;
+          }
+          beep(660, 0.2);
+          try {
+            c.send({ t: "log", log: eng.log });
+          } catch (_) {}
+          if (pendingCalls[c.peer]) {
+            answerCall(slot, pendingCalls[c.peer]);
+            delete pendingCalls[c.peer];
+          }
+          sendPeers();
+          updateChips();
+          return;
+        }
+        const slot = c.slot;
+        if (slot === undefined || !G[slot] || G[slot].conn !== c) return;
+        G[slot].last = performance.now();
+        if (d.t === "vad")
+          G[slot].vad = {
+            on: !!d.on,
+            t: performance.now(),
+            m: !!d.m,
+            c: !!d.c,
+          };
+        else if (d.t === "lock") requestLock(slot, !!d.on);
+      });
+      c.on("close", () => {
+        const slot = c.slot;
+        if (slot !== undefined && G[slot] && G[slot].conn === c)
+          guestGone(slot);
+      });
+    });
+    p.on("call", (cl) => {
+      if (!live()) return;
+      const slot = [0, 1].find(
+        (i) => G[i] && G[i].open && G[i].peerId === cl.peer,
+      );
+      if (slot === undefined) {
+        pendingCalls[cl.peer] = cl;
+        return;
+      }
+      answerCall(slot, cl);
+    });
+  }
+  function answerCall(slot, cl) {
+    const g = G[slot];
+    if (g.call && g.call !== cl) {
+      try {
+        g.call.close();
+      } catch (_) {}
+    }
+    g.call = cl;
+    cl.answer(MIC.stream);
+    cl.on("stream", (st) => attach("g" + slot, st));
+  }
+  function sendPeers() {
+    if (MODE !== "mod") return;
+    for (const i of [0, 1]) {
+      if (!slotOpen(i)) continue;
+      const o = 1 - i;
+      try {
+        G[i].conn.send({ t: "peers", id: slotOpen(o) ? G[o].peerId : null });
+      } catch (_) {}
+    }
+  }
+  function guestGone(slot) {
+    const g = G[slot];
+    if (!g) return;
+    g.open = false;
+    try {
+      g.call && g.call.close();
+    } catch (_) {}
+    g.call = null;
+    dropTile("g" + slot);
+    running = false;
+    sendPeers();
+    updateChips();
+    beep(330, 0.3);
+  }
+  $("bNewLink").onclick = () => {
+    hostCode = rid();
+    saveCode(hostCode);
+    hostFails = 0;
+    const base = location.origin + location.pathname + "#r=" + hostCode;
+    $("linkBox0").value = base + "&s=1";
+    $("linkBox1").value = base + "&s=2";
+    $("bNewLink").hidden = true;
+    startHostPeer();
+  };
+  document.querySelectorAll("[data-copy]").forEach(
+    (btn) =>
+      (btn.onclick = () => {
+        const v = $("linkBox" + btn.dataset.copy).value;
+        navigator.clipboard
+          ?.writeText(v)
+          .then(() => {
+            btn.textContent = "Скопировано";
+            setTimeout(() => (btn.textContent = "Скопировать"), 1500);
+          })
+          .catch(() => {
+            $("linkBox" + btn.dataset.copy).select();
+          });
+      }),
+  );
+  document.querySelectorAll("[data-share]").forEach(
+    (btn) =>
+      (btn.onclick = () => {
+        navigator
+          .share({
+            title: "Дебаты в «Арбитре эфира»",
+            url: $("linkBox" + btn.dataset.share).value,
+          })
+          .catch(() => {});
+      }),
+  );
+
+  /* ---------- guest networking ---------- */
+  let guestName = "",
+    guestTry = null,
+    lastHostMsg = 0,
+    joining = false,
+    guestLinked = false,
+    hostConn = null,
+    hostCall = null,
+    peerCall = null,
+    otherPeerId = null;
+  if (ROLE === "guest")
+    $("guestTitle").textContent = `Вас пригласили на дебаты: Спикер ${ME + 1}`;
+  $("bJoin").onclick = async () => {
+    $("guestErr").textContent = "";
+    $("bJoin").disabled = true;
+    if (!MIC.stream) {
+      try {
+        await openMic();
+      } catch (e) {
+        $("guestErr").textContent =
+          "Нет доступа к микрофону. Разрешите его в настройках браузера для этого сайта и попробуйте снова.";
+        $("bJoin").disabled = false;
+        return;
+      }
+    }
+    if (typeof Peer === "undefined") {
+      $("guestErr").textContent =
+        "Не загрузился модуль связи. Проверьте интернет и обновите страницу.";
+      $("bJoin").disabled = false;
+      return;
+    }
+    guestName = $("myNameG").value.trim();
+    joining = true;
+    startGuestPeer();
+  };
+  function guestStatus(t) {
+    $("guestErr").textContent = t;
+  }
+  function guestRetryIn(ms, msg, fresh) {
+    clearTimeout(guestTry);
+    if (msg) guestStatus(msg);
+    guestTry = setTimeout(() => {
+      if (fresh) {
+        const o = peer;
+        peer = null;
+        try {
+          o && o.destroy();
+        } catch (_) {}
+      }
+      startGuestPeer();
+    }, ms);
+  }
+  function startGuestPeer() {
+    clearTimeout(guestTry);
+    if (!joining) return;
+    if (peer && !peer.destroyed && !peer.disconnected && peer.open) {
+      connectGuest();
+      return;
+    }
+    const old = peer;
+    peer = null;
+    try {
+      old && old.destroy();
+    } catch (_) {}
+    guestStatus("Подключаемся…");
+    $("bJoin").textContent = "Подключаемся…";
+    const p = new Peer({ debug: 1 });
+    peer = p;
+    const live = () => peer === p && !p.destroyed;
+    p.on("open", () => {
+      if (live()) connectGuest();
+    });
+    p.on("error", (e) => {
+      if (!live()) return;
+      if (e.type === "peer-unavailable") {
+        if (otherPeerId && String(e.message || "").includes(otherPeerId))
+          return; // the other speaker left; the host will update us
+        if (guestLinked) return;
+        guestRetryIn(
+          3000,
+          "Ищем комнату… Модератор, держите страницу «Арбитра» открытой. Повтор через 3 с.",
+          false,
+        );
+      } else if (
+        [
+          "network",
+          "server-error",
+          "socket-error",
+          "socket-closed",
+          "disconnected",
+        ].includes(e.type)
+      )
+        guestRetryIn(3000, "Нет связи с сервером. Пробуем снова…", true);
+    });
+    p.on("disconnected", () => {
+      if (!live()) return;
+      setTimeout(() => {
+        if (live() && p.disconnected)
+          try {
+            p.reconnect();
+          } catch (_) {
+            guestRetryIn(3000, null, true);
+          }
+      }, 1000);
+    });
+    p.on("call", (cl) => {
+      // only the other speaker calls us
+      if (!live()) return;
+      if (peerCall && peerCall !== cl) {
+        try {
+          peerCall.close();
+        } catch (_) {}
+      }
+      peerCall = cl;
+      cl.answer(MIC.stream);
+      cl.on("stream", (st) => attach("peer", st));
+      cl.on("close", () => {
+        if (peerCall === cl) {
+          peerCall = null;
+          dropTile("peer");
+        }
+      });
+    });
+  }
+  function connectGuest() {
+    const host = PREFIX + roomFromHash;
+    try {
+      hostConn && hostConn.close();
+    } catch (_) {}
+    try {
+      hostCall && hostCall.close();
+    } catch (_) {}
+    const c = peer.connect(host, { reliable: true, serialization: "json" });
+    hostConn = c;
+    c.on("open", () => {
+      guestLinked = true;
+      lastHostMsg = performance.now();
+      c.send({ t: "hello", name: guestName, slot: ME });
+      $("lobbyGuest").hidden = true;
+      $("nav").hidden = false;
+      $("tab-run").hidden = false;
+      $("guestHint").hidden = false;
+      $("tabCfgBtn").hidden = true;
+      hostCall = peer.call(host, MIC.stream);
+      hostCall.on("stream", (st) => attach("host", st));
+      grabWake();
+      beep(660, 0.2);
+    });
+    c.on("data", (d) => {
+      lastHostMsg = performance.now();
+      if (d.t === "state") {
+        const prevNow = snap && snap.ph ? snap.ph.idx : null;
+        snap = d.s;
+        if (prevNow !== null && snap.ph && snap.ph.idx !== prevNow)
+          beep(660, 0.25);
+      } else if (d.t === "log") {
+        logCache = d.log;
+        if (!$("tab-log").hidden) renderLog();
+      } else if (d.t === "peers") handlePeers(d.id);
+      else if (d.t === "busy") {
+        joining = false;
+        guestLinked = false;
+        guestStatus(
+          "Это место уже занято или ссылка не для этой роли. Попросите у модератора правильную ссылку.",
+        );
+        $("bJoin").disabled = false;
+        $("bJoin").textContent = "Войти";
+        $("lobbyGuest").hidden = false;
+        $("tab-run").hidden = true;
+        $("nav").hidden = true;
+      }
+    });
+    c.on("close", () => {
+      if (hostConn === c) hostGone();
+    });
+  }
+  function handlePeers(id) {
+    if (!id) {
+      if (peerCall) {
+        try {
+          peerCall.close();
+        } catch (_) {}
+        peerCall = null;
+      }
+      dropTile("peer");
+      otherPeerId = null;
+      return;
+    }
+    if (id === otherPeerId && peerCall) return;
+    otherPeerId = id;
+    if (ME === 1) {
+      // speaker 2 places the call so the pair does not dial each other twice
+      if (peerCall) {
+        try {
+          peerCall.close();
+        } catch (_) {}
+      }
+      const cl = peer.call(id, MIC.stream);
+      peerCall = cl;
+      cl.on("stream", (st) => attach("peer", st));
+      cl.on("close", () => {
+        if (peerCall === cl) {
+          peerCall = null;
+          dropTile("peer");
+        }
+      });
+    }
+  }
+  function hostGone() {
+    guestLinked = false;
+    setMyMic(true);
+    try {
+      hostCall && hostCall.close();
+    } catch (_) {}
+    hostCall = null;
+    dropTile("host");
+    if (joining) guestTry = setTimeout(startGuestPeer, 2000);
+  }
+
+  /* ---------- watchdogs and wake ---------- */
+  async function grabWake() {
+    try {
+      wake = await navigator.wakeLock?.request("screen");
+      wake &&
+        wake.addEventListener("release", () => {
+          wake = null;
+        });
+    } catch (e) {
+      wake = null;
+    }
+  }
+  function releaseWake() {
+    try {
+      wake && wake.release();
+    } catch (e) {}
+    wake = null;
+  }
+  setInterval(() => {
+    const now = performance.now();
+    if (ROLE === "host")
+      for (const i of [0, 1])
+        if (slotOpen(i) && now - G[i].last > 6000) {
+          try {
+            G[i].conn.close();
+          } catch (_) {}
+          guestGone(i);
+        }
+    if (ROLE === "guest" && guestLinked && now - lastHostMsg > 6000) {
+      try {
+        hostConn && hostConn.close();
+      } catch (_) {}
+      hostGone();
+    }
+  }, 1000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    if (wake === null && (hostCode || joining)) grabWake();
+    if (ROLE === "host" && hostCode && (!peer || peer.destroyed))
+      startHostPeer();
+    if (
+      ROLE === "guest" &&
+      joining &&
+      !guestLinked &&
+      (!peer || peer.destroyed)
+    )
+      startGuestPeer();
+  });
+
+  /* ---------- main loop ---------- */
+  let lastT = performance.now(),
+    tickN = 0,
+    lastPhaseObj = null,
+    lastLogLen = 0;
+  setInterval(() => {
+    const now = performance.now(),
+      dt = (now - lastT) / 1000;
+    lastT = now;
+    tickN++;
+    const myOn = vad() && !selfMute;
+    if (ROLE === "host" && eng) {
+      const fresh = (i) =>
+        slotOpen(i) && G[i].vad.on && now - G[i].vad.t < 1000;
+      const sp = [MODE === "combo" ? myOn : fresh(0), fresh(1)];
+      if (running && eng.cur) {
+        eng.tick(dt, sp);
+        if (eng.done) {
+          running = false;
+        }
+      }
+      if (eng.cur !== lastPhaseObj) {
+        if (lastPhaseObj) beep(eng.cur ? 660 : 440, 0.25);
+        lastPhaseObj = eng.cur;
+      }
+      const s = makeSnap(sp, myOn);
+      snap = s;
+      setMyMic(MODE === "combo" ? s.allowed[0] : true);
+      for (const i of [0, 1])
+        if (tiles["g" + i]) tiles["g" + i].v.muted = !s.allowed[i];
+      if (tickN % 2 === 0) broadcast({ t: "state", s });
+      if (eng.log.length !== lastLogLen) {
+        lastLogLen = eng.log.length;
+        broadcast({ t: "log", log: eng.log });
+        if (!$("tab-log").hidden) renderLog();
+      }
+      render(s);
+    } else if (ROLE === "guest") {
+      if (tickN % 2 === 0 && hostConn && hostConn.open)
+        try {
+          hostConn.send({ t: "vad", on: myOn, m: selfMute, c: camOn() });
+        } catch (_) {}
+      if (snap) {
+        snap.speaking = snap.speaking || [false, false];
+        snap.speaking[ME] = myOn;
+        snap.selfMuted = snap.selfMuted || [false, false];
+        snap.selfMuted[ME] = selfMute;
+        snap.cam = snap.cam || [false, false];
+        snap.cam[ME] = camOn();
+        setMyMic(guestLinked ? snap.allowed[ME] : true);
+        if (tiles.peer) tiles.peer.v.muted = !snap.allowed[1 - ME];
+        if (tiles.host)
+          tiles.host.v.muted = snap.mode === "combo" ? !snap.allowed[0] : false;
+        render(snap);
+      } else $("myLv").style.width = MIC.lv + "%";
+    }
+  }, 50);
+
+  /* ---------- Z: "do not interrupt" requested by the speaker who holds the floor ---------- */
+  function requestLock(who, on) {
+    if (!eng || !running || !eng.cur) return;
+    const ph = eng.cur.ph;
+    if (ph.type !== "block" || ph.owner !== who) return;
+    if (on) eng.lockStart();
+    else eng.lockStop();
+  }
+  $("bLock").onclick = () => {
+    const s = snap;
+    if (!s || !s.lock) return;
+    const want = s.lock.state === "off";
+    if (ROLE === "host") requestLock(0, want);
+    else if (hostConn && hostConn.open)
+      try {
+        hostConn.send({ t: "lock", on: want });
+      } catch (_) {}
+  };
+
+  /* ---------- host controls ---------- */
+  $("bStart").onclick = () => {
+    if (!eng || eng.done) return;
+    running = !running;
+    lastT = performance.now();
+    if (running) beep(880, 0.12);
+  };
+  $("bEnd").onclick = () => {
+    if (eng && eng.cur) {
+      eng.finish();
+      if (eng.done) running = false;
+    }
+  };
+  $("bReset").onclick = () => {
+    eng = new Engine(cfg);
+    running = false;
+    lastPhaseObj = eng.cur;
+    lastLogLen = -1;
+    renderLog();
+  };
+
+  /* ---------- settings ---------- */
+  function fillCfg() {
+    $("n0").value = cfg.names[0];
+    $("n1").value = cfg.names[1];
+    $("lim").value = +(cfg.lim / 60).toFixed(3);
+    $("zt").value = cfg.zt ?? 5;
+    $("zfee").value = cfg.zfee ?? 2;
+    const tb = $("pairs");
+    tb.innerHTML = "";
+    cfg.pairs.forEach((p, i) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td class="num">${i + 1}</td><td><input type="number" id="pt${i}" min="0.1" step="any" value="${+(p.t / 60).toFixed(3)}"></td><td><select id="pi${i}"><option value="0">0</option><option value="1">1</option></select></td><td><input type="number" id="pf${i}" min="1" step="1" value="${p.fee}"></td><td><input type="checkbox" id="pk${i}" ${p.k ? "checked" : ""} aria-label="Период K после пары ${i + 1}"></td><td><input type="number" id="pkt${i}" min="0.1" step="any" value="${+(p.kt / 60).toFixed(3)}"></td><td><button class="btn" data-del="${i}" aria-label="Удалить пару ${i + 1}">×</button></td>`;
+      tb.appendChild(tr);
+      $("pi" + i).value = String(p.int);
+    });
+    tb.querySelectorAll("[data-del]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          readCfg();
+          if (cfg.pairs.length > 1) {
+            cfg.pairs.splice(+b.dataset.del, 1);
+            fillCfg();
+          }
+        }),
+    );
+  }
+  function readCfg() {
+    const pairs = cfg.pairs.map((_, i) => ({
+      t: Math.max(5, Math.round(60 * (+$("pt" + i).value || 1))),
+      int: +$("pi" + i).value,
+      fee: Math.max(1, Math.round(+$("pf" + i).value || 1)),
+      k: $("pk" + i).checked,
+      kt: Math.max(5, Math.round(60 * (+$("pkt" + i).value || 1))),
+    }));
+    cfg = {
+      names: [
+        $("n0").value.trim() || "Спикер 1",
+        $("n1").value.trim() || "Спикер 2",
+      ],
+      lim: Math.max(5, Math.round(60 * (+$("lim").value || 3))),
+      zt: Math.max(0, Math.round(+$("zt").value || 0)),
+      zfee: Math.max(0, +$("zfee").value || 0),
+      pairs,
+    };
+  }
+  $("bAdd").onclick = () => {
+    readCfg();
+    cfg.pairs.push({ t: 300, int: 1, fee: 1, k: true, kt: 300 });
+    fillCfg();
+  };
+  $("bApply").onclick = () => {
+    readCfg();
+    try {
+      localStorage.setItem("arbiter.online.cfg", JSON.stringify(cfg));
+    } catch (e) {}
+    eng = new Engine(cfg);
+    running = false;
+    lastPhaseObj = eng.cur;
+    lastLogLen = -1;
+    document.querySelector('nav button[data-tab="run"]').click();
+  };
+
+  /* ---------- start ---------- */
+  if (ROLE === "host") {
+    $("lobbyHost").hidden = false;
+    $("nav").hidden = false;
+    fillCfg();
+    $("myNameH").value = cfg.names[0] === "Спикер 1" ? "" : cfg.names[0];
+  } else $("lobbyGuest").hidden = false;
+</script>
