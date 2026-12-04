@@ -48,6 +48,7 @@ arbiter-of-airtime/
 │   ├── dom.js
 │   └── examples.js
 ├── tests/
+│   ├── browser-check.test.js
 │   ├── engine.test.js
 │   └── preservation.test.js
 ├── docs/
@@ -88,12 +89,14 @@ The technologies are vanilla JavaScript ES modules, HTML/CSS, Web Audio, browser
 ## Checks
 
 ```sh
+npm ci
 npm run check
 npm test
+npx playwright install chromium
 npm run test:browser
 ```
 
-The browser check uses an installed Microsoft Edge browser. To use a Playwright-managed Chromium instead, install it with `npx playwright install chromium` and remove `channel: 'msedge'` from `tools/browser-check.js`.
+Only `test:browser` requires the browser download. It uses headless Chromium managed by the pinned Playwright version, not system Microsoft Edge. If you set `PLAYWRIGHT_BROWSERS_PATH`, use the same value to install and run. The browser check exits with code `2` and prints the install command if the managed Chromium executable is missing.
 
 The automated engine tests compare full engine state and log against the original source, including the original calculation example and 100 deterministic generated traces. Browser checks compare original/refactored lobby and settings screenshots at desktop/mobile viewport sizes, exercise settings controls and load both invitation roles. External fonts and the PeerJS CDN script are intercepted during this browser check. **These checks do not test real WebRTC or real mobile hardware.** See [verification](docs/verification.md), [algorithm](docs/algorithm.md) and [known issues](docs/known-issues.md).
 

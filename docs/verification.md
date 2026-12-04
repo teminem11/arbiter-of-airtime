@@ -4,7 +4,7 @@ Source: the newer `arbiter-online-v10.html` copy found in Telegram Downloads, se
 
 SHA-256: `44f11422db1d6ccd4c7c0f89977cf4b6b98b376d86868bb45addc863250194ce`.
 
-## Completed checks
+## Original refactor results (historical)
 
 - **16 automated tests passed** with Node.js 22.14.0. Coverage includes verbatim engine preservation, unchanged HTML/CSS, the original calculation example, both penalty signs, Int=0/1, blocked speech, K, Lim.fee, partial compensation, final time, Z countdown/fees and phase boundaries.
 - The original example produced the identical complete queue, log and engine state, ending with A = −60 seconds after Speaker 1's final minute.
@@ -20,4 +20,18 @@ Browser comparisons intentionally intercept Google Fonts and the PeerJS CDN. The
 
 **Real WebRTC communication has not been tested.** Both moderator modes, live voice activity, automatic muting, video delivery, Z requests over transport, message synchronization, network recovery and mobile lifecycle behavior need the real-device matrix described in `known-issues.md`. Their original code paths were retained, but retained source is not evidence of successful end-to-end communication.
 
-Run `npm run check`, `npm test`, and `npm run test:browser` to reproduce the checks. Browser screenshots are written to ignored `test-results/` and can be regenerated. No GitHub repository or hosted site has been created.
+## Reproduce the checks
+
+From the repository root:
+
+```sh
+npm ci
+npm run check
+npm test
+npx playwright install chromium
+npm run test:browser
+```
+
+`npm run check` checks application module syntax, imports and references. `npm test` covers source preservation, engine behavior and the runner's missing-browser diagnostic; it does not require the Chromium download. The browser runtime check uses the Chromium revision selected by the pinned Playwright version. It still compares the original and refactored app in the same browser and writes screenshots to ignored `test-results/`. The historical Edge run above is not a prerequisite or a cross-browser pixel baseline.
+
+Install Chromium on a [Playwright-supported host](https://playwright.dev/docs/intro#system-requirements) with its required system libraries already available. If you override `PLAYWRIGHT_BROWSERS_PATH`, use the same value for installation and the smoke run. Exit code `2` means the managed Chromium executable is missing; the runner prints the install command instead of running the scenarios. Other launch errors and scenario failures remain test failures.

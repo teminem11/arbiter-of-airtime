@@ -3,12 +3,21 @@ import fs from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { createDevServer } from './serve.js';
 
+// The Chromium channel uses the managed executable, not the headless shell.
+try {
+  await fs.access(chromium.executablePath());
+} catch (error) {
+  if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
+  console.error('Browser smoke: Playwright-managed Chromium is missing. Run `npx playwright install chromium` with the same browser cache settings.');
+  process.exit(2);
+}
+
 const server = createDevServer();
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 let browser;
 try {
-  browser = await chromium.launch({channel:'msedge',headless:true,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
+  browser = await chromium.launch({channel:'chromium',headless:true,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
   await fs.mkdir(new URL('../test-results/',import.meta.url),{recursive:true});
   for (const viewport of [{width:1280,height:900},{width:390,height:844}]) {
     const context = await browser.newContext({viewport});
