@@ -31,7 +31,14 @@ try {
     for (const page of pages) page.on('pageerror',e=>errors.push(String(e)));
     await pages[0].goto(base+'/original/arbiter-online-v10.html');
     await pages[1].goto(base+'/');
-    for (const page of pages) await page.locator('#lobbyHost').waitFor({state:'visible'});
+    for (const page of pages) {
+      await page.locator('#lobbyHost').waitFor({state:'visible'});
+      const footer = page.locator('footer.credit');
+      for (const credit of ['Leonid V. Postnov', '© 2026 Leonid V. Postnov']) {
+        const notice = footer.getByText(credit, {exact: !credit.startsWith('©')});
+        assert.ok(await notice.isVisible(), `Visible attribution: ${credit}`);
+      }
+    }
     assert.equal(await pages[1].evaluate(()=>document.compatMode),await pages[0].evaluate(()=>document.compatMode));
     assert.deepEqual(await pages[0].screenshot(),await pages[1].screenshot(),`lobby pixels ${viewport.width}`);
     for (const page of pages) await page.locator('[data-tab="cfg"]').click();

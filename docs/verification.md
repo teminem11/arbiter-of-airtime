@@ -22,15 +22,18 @@ Browser comparisons intentionally intercept Google Fonts and the PeerJS CDN. The
 
 ## Reproduce the checks
 
-From the repository root:
+From the repository root, using Node.js **24.23.0**, the version pinned in GitHub Actions:
 
 ```sh
-npm ci
+node --test tests/provenance.test.js tests/preservation.test.js
+npm ci --ignore-scripts
 npm run check
 npm test
-npx playwright install chromium
+npx --no-install playwright install chromium
 npm run test:browser
 ```
+
+GitHub Actions runs these checks on pull requests targeting `main` and on pushes to `main`. The provenance tests compare `original/`, `LICENSE`, and `COPYING` against SHA-256 digests taken from the repository's original import commit `b95a931e66c9b58f286d6031764b8daeec4dfb37`, not calculated from the proposed changes. The fixture digest agrees with the historical value above, and `COPYING` agrees with [GNU's GPL v3 text](https://ftp.gnu.org/gnu/Licenses/gpl-3.0.txt). The check also compares the app's creator and copyright footer against the verified original; the browser smoke confirms both notices are visible at the two test viewport sizes.
 
 `npm run check` checks application module syntax, imports and references. `npm test` covers source preservation, engine behavior and the runner's missing-browser diagnostic; it does not require the Chromium download. The browser runtime check uses the Chromium revision selected by the pinned Playwright version. It still compares the original and refactored app in the same browser and writes screenshots to ignored `test-results/`. The historical Edge run above is not a prerequisite or a cross-browser pixel baseline.
 
