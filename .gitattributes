@@ -1,0 +1,7 @@
+# Keep provenance hashes and verbatim source comparisons independent of checkout settings.
+/original/arbiter-online-v10.html -text
+/LICENSE -text
+/COPYING -text
+/index.html -text
+/css/style.css -text
+/js/engine.js -text
